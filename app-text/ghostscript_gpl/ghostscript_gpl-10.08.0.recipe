@@ -25,14 +25,8 @@ fi
 # CUPS is built for the primary architecture only, so the secondary
 # architecture build has no CUPS raster devices.
 if [ -z "$secondaryArchSuffix" ]; then
-	cupsRequires="
-		lib:libcups
-		lib:libcupsimage
-		"
-	cupsBuildRequires="
-		devel:libcups
-		devel:libcupsimage
-		"
+	cupsRequires="lib:libcups"
+	cupsBuildRequires="devel:libcups"
 	cupsBuildPrerequires="cmd:cups_config"
 	cupsConfigureArgs="--enable-cups --without-pdftoraster"
 else
