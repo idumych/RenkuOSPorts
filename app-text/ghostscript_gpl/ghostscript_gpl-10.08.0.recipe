@@ -7,7 +7,7 @@ the conversion between PostScript and PDF files."
 HOMEPAGE="https://ghostscript.com/"
 COPYRIGHT="2001-2026 Artifex Software, Inc."
 LICENSE="AGPL-3.0"
-REVISION="1"
+REVISION="2"
 SOURCE_URI="https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs${portVersion//./}/ghostscript-$portVersion.tar.xz"
 CHECKSUM_SHA256="c20492bc8ebb96c87fa2e52a0926e1cda8cde95d66145e018ac713fed5da38cf"
 SOURCE_DIR="ghostscript-$portVersion"
@@ -60,6 +60,8 @@ PROVIDES="
 REQUIRES="
 	haiku$secondaryArchSuffix
 	poppler_data
+	lib:libcups$secondaryArchSuffix
+	lib:libcupsimage$secondaryArchSuffix
 	lib:libfontconfig$secondaryArchSuffix
 	lib:libfreetype$secondaryArchSuffix
 	lib:libiconv$secondaryArchSuffix
@@ -84,6 +86,8 @@ REQUIRES_devel="
 
 BUILD_REQUIRES="
 	haiku${secondaryArchSuffix}_devel
+	devel:libcups$secondaryArchSuffix
+	devel:libcupsimage$secondaryArchSuffix
 	devel:libfontconfig$secondaryArchSuffix
 	devel:libfreetype$secondaryArchSuffix
 	devel:libiconv$secondaryArchSuffix
@@ -101,6 +105,7 @@ BUILD_REQUIRES="
 BUILD_PREREQUIRES="
 	cmd:autoconf
 	cmd:awk
+	cmd:cups_config
 	cmd:find
 	cmd:gcc$secondaryArchSuffix
 	cmd:grep
@@ -133,8 +138,14 @@ BUILD()
 	autoconf
 
 	# Do configure
+	# CUPS: the cups, pwgraster, appleraster and urf raster output devices
+	# that the CUPS filters (gstoraster) use for driverless and CUPS-raster
+	# printers; Ghostscript's own pdftoraster filter isn't needed next to
+	# cups_filters.
 	runConfigure --omit-dirs binDir ./configure \
 		--bindir=$commandBinDir \
+		--enable-cups \
+		--without-pdftoraster \
 		--with-fontpath="$FONTPATH"
 
 	# Do make
