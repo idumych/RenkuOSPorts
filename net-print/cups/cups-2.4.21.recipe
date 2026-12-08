@@ -1,0 +1,217 @@
+SUMMARY="The standards-based, open source printing system"
+DESCRIPTION="CUPS is the standards-based, open source printing system \
+developed by OpenPrinting for Linux and other Unix-like operating systems. \
+CUPS uses the Internet Printing Protocol (IPP) to support printing to local \
+and network printers.
+
+This package contains the print scheduler (cupsd) with its web interface on \
+http://localhost:631, the lp/lpr/lpstat/lpadmin/cancel command line tools, \
+the ipp, ipps, lpd, socket, dnssd and usb backends, the basic CUPS filters, \
+and the ipptool, ippfind and ippeveprinter IPP tools.
+
+cupsd is started at boot by the launch_daemon. Printers can be added with \
+the web interface or with lpadmin, for example for a driverless (IPP \
+Everywhere) printer:
+
+  lpadmin -p MyPrinter -E -v ipp://printer.local/ipp/print -m everywhere"
+HOMEPAGE="https://openprinting.github.io/cups/"
+COPYRIGHT="1997-2007 Easy Software Products
+	2007-2020 Apple Inc.
+	2020-2025 OpenPrinting"
+LICENSE="Apache v2
+	CUPS Exceptions to the Apache 2.0 License"
+REVISION="1"
+SOURCE_URI="https://github.com/OpenPrinting/cups/releases/download/v$portVersion/cups-$portVersion-source.tar.gz"
+CHECKSUM_SHA256="7ec48cf2a818266a31f8c38cb4c986c689f7776605de83b352a55e7281bea70f"
+SOURCE_DIR="cups-$portVersion"
+ADDITIONAL_FILES="
+	cups.launch.in
+	cups-finish-setup.sh
+	"
+
+ARCHITECTURES="all !x86_gcc2"
+
+GLOBAL_WRITABLE_FILES="
+	settings/cups/cupsd.conf keep-old
+	settings/cups/cupsd.conf.default keep-old
+	settings/cups/cups-files.conf keep-old
+	settings/cups/cups-files.conf.default keep-old
+	settings/cups/snmp.conf keep-old
+	settings/cups/snmp.conf.default keep-old
+	settings/cups/ppd directory keep-old
+	settings/cups/ssl directory keep-old
+	"
+POST_INSTALL_SCRIPTS="$relativePostInstallDir/cups-finish-setup.sh"
+
+# cupsd runs as root (it has to, to bind port 631 and to run the root-only
+# backends) and runs filters and the other backends as this user.
+PACKAGE_USERS="
+	lp real-name \"CUPS printing user\" home \"/var/empty\" shell \"/bin/true\" groups \"lp\"
+	"
+PACKAGE_GROUPS="
+	lp
+	"
+
+PROVIDES="
+	cups = $portVersion
+	cmd:cancel = $portVersion
+	cmd:cupsaccept = $portVersion
+	cmd:cupsctl = $portVersion
+	cmd:cupsd = $portVersion
+	cmd:cupsdisable = $portVersion
+	cmd:cupsenable = $portVersion
+	cmd:cupsfilter = $portVersion
+	cmd:cupsreject = $portVersion
+	cmd:cupstestppd = $portVersion
+	cmd:ippeveprinter = $portVersion
+	cmd:ippfind = $portVersion
+	cmd:ipptool = $portVersion
+	cmd:lp = $portVersion
+	cmd:lpadmin = $portVersion
+	cmd:lpc = $portVersion
+	cmd:lpinfo = $portVersion
+	cmd:lpmove = $portVersion
+	cmd:lpoptions = $portVersion
+	cmd:lpq = $portVersion
+	cmd:lpr = $portVersion
+	cmd:lprm = $portVersion
+	cmd:lpstat = $portVersion
+	cmd:ppdc = $portVersion
+	cmd:ppdhtml = $portVersion
+	cmd:ppdi = $portVersion
+	cmd:ppdmerge = $portVersion
+	cmd:ppdpo = $portVersion
+	lib:libcups = 2
+	lib:libcupsimage = 2
+	"
+REQUIRES="
+	haiku
+	lib:libcrypto
+	lib:libdns_sd
+	lib:libssl
+	lib:libstdc++
+	lib:libusb_1.0
+	lib:libz
+	"
+
+PROVIDES_devel="
+	cups_devel = $portVersion
+	cmd:cups_config = $portVersion
+	devel:libcups = 2
+	devel:libcupsimage = 2
+	"
+REQUIRES_devel="
+	cups == $portVersion base
+	"
+
+BUILD_REQUIRES="
+	haiku_devel
+	devel:libcrypto
+	devel:libdns_sd
+	devel:libssl
+	devel:libusb_1.0
+	devel:libz
+	"
+BUILD_PREREQUIRES="
+	cmd:autoconf
+	cmd:gcc
+	cmd:g++
+	cmd:ld
+	cmd:make
+	cmd:pkg_config
+	cmd:sed
+	"
+
+PATCH()
+{
+	# IdleExitTimeout is only known to cupsd built with on-demand (launchd,
+	# systemd) support, which Haiku doesn't have; cupsd -t complains about it
+	sed -i '/IdleExitTimeout/d' conf/cupsd.conf.in
+}
+
+BUILD()
+{
+	# cupsd and libcups look for their configuration, backends, filters,
+	# drivers, MIME types and the web interface in these directories. They have to be the system-wide
+	# ones, not the package's own, so that filters and drivers from other
+	# packages (cups_filters, gutenprint) are found too. Spool, cache, logs
+	# and run-time state go to the writable system var directory.
+	systemDir=$(finddir B_SYSTEM_DIRECTORY)
+	systemVarDir=$(finddir B_SYSTEM_VAR_DIRECTORY)
+	systemSettingsDir=$(finddir B_SYSTEM_SETTINGS_DIRECTORY)
+
+	# sockets live in libnetwork, arc4random() in libbsd; the tools only
+	# link with -lcups, so these have to be in LDFLAGS, not only in LIBS
+	LDFLAGS="-lnetwork -lbsd" \
+	runConfigure --omit-dirs "dataDir docDir localStateDir sysconfDir" \
+		./configure \
+		--exec-prefix=$systemDir \
+		--datadir=$systemDir/data \
+		--localstatedir=$systemVarDir \
+		--sysconfdir=$systemSettingsDir \
+		--localedir=$systemDir/data/locale \
+		--with-docdir=$systemDir/data/cups/doc-root \
+		--with-icondir=$dataDir/icons \
+		--with-menudir=$dataDir/applications \
+		--with-pkgconfpath=$libDir/pkgconfig \
+		--with-rcdir=no \
+		--with-xinetd=no \
+		--with-tls=openssl \
+		--with-dnssd=mdnsresponder \
+		--enable-libusb \
+		--enable-webif \
+		--disable-pam \
+		--disable-gssapi \
+		--disable-dbus \
+		--disable-libpaper \
+		--with-cups-user=lp \
+		--with-cups-group=lp \
+		--with-system-groups=root
+
+	make $jobArgs
+}
+
+INSTALL()
+{
+	# Install into the package instead of the system-wide directories the
+	# programs use. The lp user and group only exist on the target system,
+	# so let the installed files belong to root here.
+	make install \
+		DATADIR=$dataDir/cups \
+		DOCDIR=$dataDir/cups/doc-root \
+		LOCALEDIR=$dataDir/locale \
+		SERVERBIN=$prefix/lib/cups \
+		SERVERROOT=$settingsDir/cups \
+		CACHEDIR=$localStateDir/cache/cups \
+		LOGDIR=$localStateDir/log/cups \
+		REQUESTS=$localStateDir/spool/cups \
+		STATEDIR=$localStateDir/run/cups \
+		CUPS_USER=root CUPS_GROUP=root
+
+	# cupsd creates its spool, cache, log and run directories at start-up
+	rm -rf $localStateDir
+
+	# no desktop menu on Haiku
+	rm -rf $dataDir/applications $dataDir/icons
+
+	mkdir -p $dataDir/launch
+	sed -e "s|@CUPSD_BIN@|$binDir/cupsd|" \
+		$portDir/additional-files/cups.launch.in > $dataDir/launch/cups.launch
+
+	install -Dm0755 $portDir/additional-files/cups-finish-setup.sh \
+		$postInstallDir/cups-finish-setup.sh
+
+	prepareInstalledDevelLibs libcups libcupsimage
+	fixPkgconfig
+
+	# devel package
+	packageEntries devel \
+		$binDir/cups-config \
+		$developDir \
+		$manDir/man1/cups-config.1
+}
+
+TEST()
+{
+	make test
+}

@@ -1,0 +1,6 @@
+job x-vnd.cups-cupsd {
+	launch @CUPSD_BIN@ -f
+	on initial_volumes_mounted
+	no_safemode
+	legacy
+}
