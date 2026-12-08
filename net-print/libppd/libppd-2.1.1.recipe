@@ -1,0 +1,103 @@
+SUMMARY="OpenPrinting library for PPD-file based printer drivers"
+DESCRIPTION="libppd contains the functions for handling PPD (PostScript \
+Printer Description) files that were deprecated in CUPS, including the PPD \
+compiler for *.drv files and the generation of PPD files for driverless \
+printers. It is used by the OpenPrinting CUPS filters to drive classic \
+printers with PPD files."
+HOMEPAGE="https://github.com/OpenPrinting/libppd"
+COPYRIGHT="1993-2007 Easy Software Products
+	2007-2019 Apple Inc.
+	2008-2022 Till Kamppeter
+	2011-2026 OpenPrinting"
+LICENSE="Apache v2
+	CUPS Exceptions to the Apache 2.0 License"
+REVISION="1"
+SOURCE_URI="https://github.com/OpenPrinting/libppd/releases/download/$portVersion/libppd-$portVersion.tar.xz"
+CHECKSUM_SHA256="3fa341cc03964046d2bf6b161d80c1b4b2e20609f38d860bcaa11cb70c1285e4"
+SOURCE_DIR="libppd-$portVersion"
+
+ARCHITECTURES="all !x86_gcc2"
+
+libVersion="2.0.0"
+libVersionCompat="$libVersion compat >= ${libVersion%%.*}"
+
+PROVIDES="
+	libppd = $portVersion
+	lib:libppd = $libVersionCompat
+	"
+REQUIRES="
+	haiku
+	cmd:gs
+	lib:libcups
+	lib:libcupsfilters
+	lib:libstdc++
+	lib:libz
+	"
+
+PROVIDES_devel="
+	libppd_devel = $portVersion
+	devel:libppd = $libVersionCompat
+	"
+REQUIRES_devel="
+	libppd == $portVersion base
+	devel:libcupsfilters
+	"
+
+BUILD_REQUIRES="
+	haiku_devel
+	devel:libcups
+	devel:libcupsfilters
+	devel:libz
+	"
+BUILD_PREREQUIRES="
+	cmd:awk
+	cmd:cups_config
+	cmd:gcc
+	cmd:ld
+	cmd:make
+	cmd:pkg_config
+	cmd:sed
+	"
+
+BUILD()
+{
+	systemBinDir=$(finddir B_SYSTEM_BIN_DIRECTORY)
+
+	# CUPS itself has the PPD compiler tools (ppdc, ppdhtml, ...) and
+	# cupstestppd, so leave out libppd's copies of them. There is no Poppler
+	# (pdftops, pdftocairo), MuPDF or Acrobat Reader: PDF goes through
+	# Ghostscript.
+	LDFLAGS="-lnetwork" \
+	runConfigure ./configure \
+		--disable-static \
+		--disable-ppdc-utils \
+		--disable-testppdfile \
+		--enable-ghostscript \
+		--with-gs-path=$systemBinDir/gs \
+		--with-ippfind-path=$systemBinDir/ippfind \
+		--disable-pdftops \
+		--disable-pdftocairo \
+		--disable-acroread \
+		--disable-mutool
+
+	make $jobArgs
+}
+
+INSTALL()
+{
+	make install
+
+	rm -f $libDir/libppd.la
+
+	prepareInstalledDevelLib libppd
+	fixPkgconfig
+
+	# devel package
+	packageEntries devel \
+		$developDir
+}
+
+TEST()
+{
+	make check
+}
