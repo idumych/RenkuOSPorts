@@ -20,7 +20,7 @@ COPYRIGHT="1997-2007 Easy Software Products
 	2020-2025 OpenPrinting"
 LICENSE="Apache v2
 	CUPS Exceptions to the Apache 2.0 License"
-REVISION="2"
+REVISION="3"
 SOURCE_URI="https://github.com/OpenPrinting/cups/releases/download/v$portVersion/cups-$portVersion-source.tar.gz"
 CHECKSUM_SHA256="7ec48cf2a818266a31f8c38cb4c986c689f7776605de83b352a55e7281bea70f"
 SOURCE_DIR="cups-$portVersion"
@@ -229,6 +229,12 @@ INSTALL()
 
 	prepareInstalledDevelLibs libcups libcupsimage
 	fixPkgconfig
+
+	# cups-config and cups.pc would point into this package's directory,
+	# which changes with every version; use the system-wide paths
+	systemDir=$(finddir B_SYSTEM_DIRECTORY)
+	sed -i -e "s|$prefix|$systemDir|g" \
+		$binDir/cups-config $developLibDir/pkgconfig/cups.pc
 
 	# libs package
 	packageEntries libs \
