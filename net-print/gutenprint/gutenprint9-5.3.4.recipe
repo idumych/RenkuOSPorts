@@ -39,40 +39,53 @@ REQUIRES_devel="
 	gutenprint9$secondaryArchSuffix == $portVersion base
 	"
 
-SUMMARY_cups="CUPS printer driver for the Gutenprint printer drivers"
-DESCRIPTION_cups="The Gutenprint driver for CUPS: it makes PPD files for \
+# The CUPS driver: CUPS is built for the primary architecture only, and not
+# for x86_gcc2.
+withCups=
+if [ -z "$secondaryArchSuffix" ] && [ "$targetArchitecture" != x86_gcc2 ]; then
+	withCups=yes
+fi
+
+if [ -n "$withCups" ]; then
+	SUMMARY_cups="CUPS printer driver for the Gutenprint printer drivers"
+	DESCRIPTION_cups="The Gutenprint driver for CUPS: it makes PPD files for \
 the more than 3000 printers Gutenprint supports when a printer is added in \
 CUPS (gutenprint.${portVersion%.*} driver), and has the rastertogutenprint \
 filter that turns CUPS raster into the printer's language, the \
 commandtoepson and commandtocanon filters for maintenance commands (nozzle \
 check, head cleaning) and cups-calibrate."
-PROVIDES_cups="
-	gutenprint9${secondaryArchSuffix}_cups = $portVersion
-	cmd:cups_calibrate$secondaryArchSuffix = $portVersion
-	cmd:cups_genppd.${portVersion%.*}$secondaryArchSuffix = $portVersion
-	"
-REQUIRES_cups="
-	gutenprint9$secondaryArchSuffix == $portVersion base
-	haiku$secondaryArchSuffix
-	cups$secondaryArchSuffix
-	lib:libcups$secondaryArchSuffix
-	lib:libiconv$secondaryArchSuffix
-	lib:libintl$secondaryArchSuffix
-	lib:libz$secondaryArchSuffix
-	"
+	PROVIDES_cups="
+		gutenprint9_cups = $portVersion
+		cmd:cups_calibrate = $portVersion
+		cmd:cups_genppd.${portVersion%.*} = $portVersion
+		"
+	REQUIRES_cups="
+		gutenprint9 == $portVersion base
+		haiku
+		cups
+		lib:libcups
+		lib:libiconv
+		lib:libintl
+		lib:libz
+		"
+	cupsBuildRequires="
+		devel:libcups
+		devel:libiconv
+		devel:libz
+		"
+	cupsBuildPrerequires="cmd:cups_config"
+fi
 
 BUILD_REQUIRES="
 	haiku${secondaryArchSuffix}_devel
-	devel:libcups$secondaryArchSuffix
-	devel:libiconv$secondaryArchSuffix
+	$cupsBuildRequires
 	devel:libintl$secondaryArchSuffix
-	devel:libz$secondaryArchSuffix
 	"
 BUILD_PREREQUIRES="
 	cmd:aclocal
 	cmd:autoconf
 	cmd:automake
-	cmd:cups_config
+	$cupsBuildPrerequires
 	cmd:gcc$secondaryArchSuffix
 	cmd:ld$secondaryArchSuffix
 	cmd:libtoolize$secondaryArchSuffix
@@ -85,11 +98,14 @@ BUILD()
 	# CUPS driver: PPD files are made on demand by the gutenprint.5.3
 	# driver in the CUPS server directory instead of being installed (there
 	# would be thousands)
+	local cupsArgs=--without-cups
+	if [ -n "$withCups" ]; then
+		cupsArgs="--with-cups=$prefix --disable-cups-ppds
+			--enable-cups-1_2-enhancements --disable-static-genppd"
+	fi
+
 	runConfigure ./configure \
-		--with-cups=$prefix \
-		--disable-cups-ppds \
-		--enable-cups-1_2-enhancements \
-		--disable-static-genppd \
+		$cupsArgs \
 		--disable-dependency-tracking \
 		--disable-static \
 		--disable-testpattern \
@@ -106,32 +122,37 @@ BUILD()
 
 INSTALL()
 {
-	# The CUPS driver, filters and data go into the CUPS directories (in this
-	# package), where cupsd and cups-driverd look for them.
-	make install \
-		cups_conf_datadir=$dataDir/cups \
-		cups_conf_serverbin=$prefix/lib/cups \
-		cups_conf_serverroot=$settingsDir/cups
+	if [ -z "$withCups" ]; then
+		make install
+		rm -rf $binDir $manDir
+	else
+		# The CUPS driver, filters and data go into the CUPS directories (in
+		# this package), where cupsd and cups-driverd look for them.
+		make install \
+			cups_conf_datadir=$dataDir/cups \
+			cups_conf_serverbin=$prefix/lib/cups \
+			cups_conf_serverroot=$settingsDir/cups
+
+		# Keep only the CUPS tools: cups-genppd goes next to cups-calibrate,
+		# and cups-genppdupdate only updates installed static PPD files,
+		# which this build doesn't have.
+		mv $prefix/sbin/cups-genppd.* $binDir
+		rm -rf $prefix/sbin $manDir
+		find $binDir -mindepth 1 ! -name 'cups-calibrate' \
+			! -name 'cups-genppd.*' -delete
+
+		# CUPS reads MIME type files from its data directory too
+		mkdir -p $dataDir/cups/mime
+		mv $settingsDir/cups/command.types $dataDir/cups/mime/gutenprint.types
+		rmdir $settingsDir/cups
+
+		packageEntries cups \
+			$binDir \
+			$prefix/lib/cups \
+			$dataDir/cups
+	fi
 
 	rm $libDir/libgutenprint.la
-
-	# Keep only the CUPS tools: cups-genppd goes next to cups-calibrate, and
-	# cups-genppdupdate only updates installed static PPD files, which this
-	# build doesn't have.
-	mv $prefix/sbin/cups-genppd.* $binDir
-	rm -rf $prefix/sbin $manDir
-	find $binDir -mindepth 1 ! -name 'cups-calibrate' ! -name 'cups-genppd.*' \
-		-delete
-
-	# CUPS reads MIME type files from its data directory too
-	mkdir -p $dataDir/cups/mime
-	mv $settingsDir/cups/command.types $dataDir/cups/mime/gutenprint.types
-	rmdir $settingsDir/cups
-
-	packageEntries cups \
-		$binDir \
-		$prefix/lib/cups \
-		$dataDir/cups
 
 	prepareInstalledDevelLibs libgutenprint
 	fixPkgconfig

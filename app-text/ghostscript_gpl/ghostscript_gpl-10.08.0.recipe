@@ -22,6 +22,23 @@ if [ "$targetArchitecture" = x86_gcc2 ]; then
 	commandBinDir=$prefix/bin
 fi
 
+# CUPS is built for the primary architecture only, so the secondary
+# architecture build has no CUPS raster devices.
+if [ -z "$secondaryArchSuffix" ]; then
+	cupsRequires="
+		lib:libcups
+		lib:libcupsimage
+		"
+	cupsBuildRequires="
+		devel:libcups
+		devel:libcupsimage
+		"
+	cupsBuildPrerequires="cmd:cups_config"
+	cupsConfigureArgs="--enable-cups --without-pdftoraster"
+else
+	cupsConfigureArgs="--disable-cups"
+fi
+
 libVersion="${portVersion%.*}"
 libVersionCompat="$libVersion compat >= ${libVersion%%.*}"
 
@@ -60,8 +77,7 @@ PROVIDES="
 REQUIRES="
 	haiku$secondaryArchSuffix
 	poppler_data
-	lib:libcups$secondaryArchSuffix
-	lib:libcupsimage$secondaryArchSuffix
+	$cupsRequires
 	lib:libfontconfig$secondaryArchSuffix
 	lib:libfreetype$secondaryArchSuffix
 	lib:libiconv$secondaryArchSuffix
@@ -86,8 +102,7 @@ REQUIRES_devel="
 
 BUILD_REQUIRES="
 	haiku${secondaryArchSuffix}_devel
-	devel:libcups$secondaryArchSuffix
-	devel:libcupsimage$secondaryArchSuffix
+	$cupsBuildRequires
 	devel:libfontconfig$secondaryArchSuffix
 	devel:libfreetype$secondaryArchSuffix
 	devel:libiconv$secondaryArchSuffix
@@ -105,7 +120,7 @@ BUILD_REQUIRES="
 BUILD_PREREQUIRES="
 	cmd:autoconf
 	cmd:awk
-	cmd:cups_config
+	$cupsBuildPrerequires
 	cmd:find
 	cmd:gcc$secondaryArchSuffix
 	cmd:grep
@@ -144,8 +159,7 @@ BUILD()
 	# cups_filters.
 	runConfigure --omit-dirs binDir ./configure \
 		--bindir=$commandBinDir \
-		--enable-cups \
-		--without-pdftoraster \
+		$cupsConfigureArgs \
 		--with-fontpath="$FONTPATH"
 
 	# Do make
