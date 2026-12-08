@@ -49,6 +49,9 @@ PROVIDES_devel="
 	"
 REQUIRES_devel="
 	qpdf$secondaryArchSuffix == $portVersion base
+	devel:libcrypto$secondaryArchSuffix
+	devel:libjpeg$secondaryArchSuffix
+	devel:libz$secondaryArchSuffix
 	"
 
 PROVIDES_tools="
