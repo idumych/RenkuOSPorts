@@ -1,0 +1,115 @@
+SUMMARY="OpenPrinting library of the CUPS filter functions"
+DESCRIPTION="libcupsfilters contains the filter functions of the OpenPrinting \
+CUPS filters as a library: conversions between PostScript, PDF, PWG and Apple \
+raster, PCLm and images, colour management, banner and text-to-PDF \
+conversion, and the support functions for driverless (IPP Everywhere) \
+printing. The CUPS filter executables in cups_filters are thin wrappers \
+around these functions.
+
+This build uses Ghostscript for rendering PostScript and PDF."
+HOMEPAGE="https://github.com/OpenPrinting/libcupsfilters"
+COPYRIGHT="1993-2007 Easy Software Products
+	2007-2019 Apple Inc.
+	2008-2023 Till Kamppeter
+	2011-2026 OpenPrinting"
+LICENSE="Apache v2
+	CUPS Exceptions to the Apache 2.0 License"
+REVISION="1"
+SOURCE_URI="https://github.com/OpenPrinting/libcupsfilters/releases/download/$portVersion/libcupsfilters-$portVersion.tar.xz"
+CHECKSUM_SHA256="cd1f0003af7cc35beeb4e7b13cb4392b53b9885684bd8b60099036ef0587e54f"
+SOURCE_DIR="libcupsfilters-$portVersion"
+
+ARCHITECTURES="all !x86_gcc2"
+
+libVersion="2.0.0"
+libVersionCompat="$libVersion compat >= ${libVersion%%.*}"
+
+PROVIDES="
+	libcupsfilters = $portVersion
+	lib:libcupsfilters = $libVersionCompat
+	"
+REQUIRES="
+	haiku
+	cmd:gs
+	cmd:ippfind
+	lib:libcups
+	lib:libexif
+	lib:libfontconfig
+	lib:libjpeg
+	lib:liblcms2
+	lib:libpng16
+	lib:libqpdf
+	lib:libstdc++
+	lib:libtiff
+	"
+
+PROVIDES_devel="
+	libcupsfilters_devel = $portVersion
+	devel:libcupsfilters = $libVersionCompat
+	"
+REQUIRES_devel="
+	libcupsfilters == $portVersion base
+	devel:libcups
+	"
+
+BUILD_REQUIRES="
+	haiku_devel
+	devel:libcups
+	devel:libexif
+	devel:libfontconfig
+	devel:libjpeg
+	devel:liblcms2
+	devel:libpng16
+	devel:libqpdf
+	devel:libtiff
+	"
+BUILD_PREREQUIRES="
+	cmd:awk
+	cmd:cups_config
+	cmd:gcc
+	cmd:ld
+	cmd:make
+	cmd:pkg_config
+	cmd:sed
+	"
+
+BUILD()
+{
+	systemBinDir=$(finddir B_SYSTEM_BIN_DIRECTORY)
+
+	# Paths compiled into the library come from cups-config (the system-wide
+	# CUPS directories); only the installation goes into this package.
+	LDFLAGS="-lnetwork" \
+	runConfigure ./configure \
+		--disable-static \
+		--disable-poppler \
+		--disable-mutool \
+		--disable-dbus \
+		--without-jpegxl \
+		--enable-ghostscript \
+		--with-gs-path=$systemBinDir/gs \
+		--with-ippfind-path=$systemBinDir/ippfind \
+		--with-test-font-path=$(finddir B_SYSTEM_FONTS_DIRECTORY)/ttfonts/NotoSansMono-Regular.ttf
+
+	make $jobArgs
+}
+
+INSTALL()
+{
+	make install \
+		CUPS_DATADIR=$dataDir/cups
+
+	rm -f $libDir/libcupsfilters.la
+
+	prepareInstalledDevelLib libcupsfilters
+	fixPkgconfig
+
+	# devel package
+	packageEntries devel \
+		$developDir
+}
+
+TEST()
+{
+	make check
+}
