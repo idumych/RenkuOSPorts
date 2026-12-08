@@ -130,6 +130,7 @@ BUILD_REQUIRES="
 	devel:libz
 	"
 BUILD_PREREQUIRES="
+	cmd:awk
 	cmd:gcc
 	cmd:g++
 	cmd:ld
