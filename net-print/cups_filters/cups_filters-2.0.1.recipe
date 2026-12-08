@@ -1,0 +1,91 @@
+SUMMARY="OpenPrinting CUPS filters, backends and driverless PPD generator"
+DESCRIPTION="cups-filters contains the CUPS filter executables and other \
+files that CUPS needs to print on non-Apple systems: the PDF-centric print \
+workflow (pdftopdf), conversions from text, images, PostScript and PDF to \
+PDF, PostScript, PWG/CUPS raster, PCLm, PCL and ESC/P through Ghostscript, \
+the generic PCL and ESC/P drivers (cupsfilters.drv), foomatic-rip for \
+Foomatic PPD files, the beh, parallel and serial backends, and the \
+driverless utility that makes PPD files for IPP Everywhere printers.
+
+This build uses Ghostscript for rendering PostScript and PDF."
+HOMEPAGE="https://github.com/OpenPrinting/cups-filters"
+COPYRIGHT="1993-2007 Easy Software Products
+	2007-2019 Apple Inc.
+	2008-2022 Till Kamppeter
+	2011-2026 OpenPrinting"
+LICENSE="Apache v2
+	CUPS Exceptions to the Apache 2.0 License"
+REVISION="1"
+SOURCE_URI="https://github.com/OpenPrinting/cups-filters/releases/download/$portVersion/cups-filters-$portVersion.tar.xz"
+CHECKSUM_SHA256="39e71de3ce06762b342749f1dc7cba6817738f7bf4d322c1bb9ab10b8569ab80"
+SOURCE_DIR="cups-filters-$portVersion"
+PATCHES="cups_filters-$portVersion.patchset"
+
+ARCHITECTURES="all !x86_gcc2"
+
+PROVIDES="
+	cups_filters = $portVersion
+	cmd:driverless = $portVersion
+	cmd:driverless_fax = $portVersion
+	cmd:foomatic_rip = $portVersion
+	"
+REQUIRES="
+	haiku
+	cups
+	cmd:gs
+	cmd:ippfind
+	cmd:sh
+	lib:libcups
+	lib:libcupsfilters
+	lib:libppd
+	"
+
+BUILD_REQUIRES="
+	haiku_devel
+	devel:libcups
+	devel:libcupsfilters
+	devel:libppd
+	"
+BUILD_PREREQUIRES="
+	cmd:awk
+	cmd:cups_config
+	cmd:gcc
+	cmd:ld
+	cmd:make
+	cmd:pkg_config
+	cmd:sed
+	"
+
+BUILD()
+{
+	systemBinDir=$(finddir B_SYSTEM_BIN_DIRECTORY)
+
+	LDFLAGS="-lnetwork" \
+	runConfigure ./configure \
+		--disable-poppler \
+		--disable-mutool \
+		--enable-ghostscript \
+		--with-gs-path=$systemBinDir/gs \
+		--with-ippfind-path=$systemBinDir/ippfind \
+		--enable-driverless \
+		--with-shell=/bin/sh
+
+	make $jobArgs
+}
+
+INSTALL()
+{
+	# Filters, backends, drivers, MIME rules and PPD files go to the CUPS
+	# directories (in this package), where cupsd and cups-driverd look for
+	# them.
+	make install \
+		CUPS_SERVERBIN=$prefix/lib/cups \
+		CUPS_DATADIR=$dataDir/cups \
+		pkgppdcdir=$dataDir/cups/ppdc \
+		ppddir=$dataDir/cups/model/cupsfilters
+}
+
+TEST()
+{
+	make check
+}

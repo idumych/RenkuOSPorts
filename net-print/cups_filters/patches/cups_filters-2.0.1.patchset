@@ -1,0 +1,30 @@
+From 0f315b79252ea56ff84f3f3320a1b7c3920ed14c Mon Sep 17 00:00:00 2001
+From: Ian Dumych <idumych@gmail.com>
+Date: Tue, 8 Dec 2026 09:34:25 -0800
+Subject: [PATCH] foomatic-rip: declare start_process() with its real argument
+ types
+
+GCC 15 defaults to C23, where int (*)() means a function without
+arguments, so the declaration no longer matches the definition or the
+callers.
+---
+ filter/foomatic-rip/process.h | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/filter/foomatic-rip/process.h b/filter/foomatic-rip/process.h
+index f6e15f6..235130a 100644
+--- a/filter/foomatic-rip/process.h
++++ b/filter/foomatic-rip/process.h
+@@ -18,7 +18,8 @@
+ #include <sys/wait.h>
+ 
+ 
+-pid_t start_process(const char *name, int (*proc_func)(), void *user_arg,
++pid_t start_process(const char *name,
++		    int (*proc_func)(FILE *, FILE *, void *), void *user_arg,
+ 		    FILE **fdin, FILE **fdout);
+ pid_t start_system_process(const char *name, const char *command, FILE **fdin,
+ 			   FILE **fdout);
+-- 
+2.56.1
+
