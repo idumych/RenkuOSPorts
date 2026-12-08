@@ -8,7 +8,7 @@ HOMEPAGE="https://github.com/OpenPrinting/libppd"
 COPYRIGHT="1993-2007 Easy Software Products
 	2007-2019 Apple Inc.
 	2008-2022 Till Kamppeter
-	2011-2026 OpenPrinting"
+	2011-2022 OpenPrinting"
 LICENSE="Apache v2
 	CUPS Exceptions to the Apache 2.0 License"
 REVISION="1"

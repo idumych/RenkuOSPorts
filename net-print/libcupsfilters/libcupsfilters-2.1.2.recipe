@@ -11,7 +11,7 @@ HOMEPAGE="https://github.com/OpenPrinting/libcupsfilters"
 COPYRIGHT="1993-2007 Easy Software Products
 	2007-2019 Apple Inc.
 	2008-2023 Till Kamppeter
-	2011-2026 OpenPrinting"
+	2011-2023 OpenPrinting"
 LICENSE="Apache v2
 	CUPS Exceptions to the Apache 2.0 License"
 REVISION="1"

@@ -16,11 +16,11 @@ Everywhere) printer:
   lpadmin -p MyPrinter -E -v ipp://printer.local/ipp/print -m everywhere"
 HOMEPAGE="https://openprinting.github.io/cups/"
 COPYRIGHT="1997-2007 Easy Software Products
-	2007-2020 Apple Inc.
+	2007-2019 Apple Inc.
 	2020-2025 OpenPrinting"
 LICENSE="Apache v2
 	CUPS Exceptions to the Apache 2.0 License"
-REVISION="3"
+REVISION="1"
 SOURCE_URI="https://github.com/OpenPrinting/cups/releases/download/v$portVersion/cups-$portVersion-source.tar.gz"
 CHECKSUM_SHA256="7ec48cf2a818266a31f8c38cb4c986c689f7776605de83b352a55e7281bea70f"
 SOURCE_DIR="cups-$portVersion"
@@ -130,7 +130,6 @@ BUILD_REQUIRES="
 	devel:libz
 	"
 BUILD_PREREQUIRES="
-	cmd:autoconf
 	cmd:gcc
 	cmd:g++
 	cmd:ld
@@ -158,10 +157,11 @@ PATCH()
 BUILD()
 {
 	# cupsd and libcups look for their configuration, backends, filters,
-	# drivers, MIME types and the web interface in these directories. They have to be the system-wide
-	# ones, not the package's own, so that filters and drivers from other
-	# packages (cups_filters, gutenprint) are found too. Spool, cache, logs
-	# and run-time state go to the writable system var directory.
+	# drivers, MIME types and the web interface in these directories. They
+	# have to be the system-wide ones, not the package's own, so that filters
+	# and drivers from other packages (cups_filters, gutenprint) are found
+	# too. Spool, cache, logs and run-time state go to the writable system
+	# var directory.
 	systemDir=$(finddir B_SYSTEM_DIRECTORY)
 	systemVarDir=$(finddir B_SYSTEM_VAR_DIRECTORY)
 	systemSettingsDir=$(finddir B_SYSTEM_SETTINGS_DIRECTORY)
