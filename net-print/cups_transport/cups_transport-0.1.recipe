@@ -1,0 +1,57 @@
+SUMMARY="Print from any app through CUPS"
+DESCRIPTION="A print transport add-on that sends print jobs to CUPS, so that \
+every app that prints through the native print system can print to any \
+printer CUPS knows: driverless IPP Everywhere printers, network printers and \
+printers with CUPS drivers.
+
+In Printers, add a printer, pick its type (PS Compatible for PostScript \
+printers, or PCL, Gutenprint and the others for printers that speak that \
+language), and pick a CUPS queue under \"Connected to: CUPS\". With the \
+PostScript driver the job goes to CUPS as PostScript for CUPS to convert, \
+on the paper and in the color chosen in the driver's settings; the other \
+drivers' output goes to CUPS unchanged (raw). Hold Shift while a job starts \
+printing to change the printer's queue, document format or server."
+HOMEPAGE="https://github.com/idumych/renku-cups-transport"
+COPYRIGHT="2026 Ian Dumych"
+LICENSE="MIT"
+REVISION="1"
+SOURCE_URI="https://github.com/idumych/renku-cups-transport/archive/refs/tags/v$portVersion.tar.gz"
+CHECKSUM_SHA256="4de458dbd70f8a7766aea2ca419adb4e042b52e645d8e81f7f3e34f087d4ef17"
+SOURCE_FILENAME="renku-cups-transport-$portVersion.tar.gz"
+SOURCE_DIR="renku-cups-transport-$portVersion"
+
+# The print server and the printer drivers load transports in the primary
+# architecture only.
+ARCHITECTURES="all !x86_gcc2"
+
+PROVIDES="
+	cups_transport = $portVersion
+	"
+REQUIRES="
+	haiku
+	lib:libcups
+	"
+
+BUILD_REQUIRES="
+	haiku_devel
+	devel:libcups
+	"
+BUILD_PREREQUIRES="
+	cmd:gcc
+	cmd:g++
+	cmd:make
+	"
+
+BUILD()
+{
+	# libcups's headers and library are in the default search paths, so
+	# the Makefile needs no cups-config here.
+	make $jobArgs CUPS_CFLAGS= CUPS_LIBS=-lcups
+}
+
+INSTALL()
+{
+	# The print server and the printer drivers look for transports in
+	# add-ons/Print/transport; the file name is the name Printers shows.
+	make install ADDONSDIR=$addOnsDir
+}
