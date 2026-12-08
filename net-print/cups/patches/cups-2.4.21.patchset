@@ -1,0 +1,83 @@
+From 2b37e901dd390c5af0fe4fddd6960e353cf0daf1 Mon Sep 17 00:00:00 2001
+From: Ian Dumych <idumych@gmail.com>
+Date: Tue, 8 Dec 2026 09:53:55 -0800
+Subject: [PATCH 1/2] scheduler: allow peer credentials for user ID 0 under any
+ name
+
+PUT requests (cupsctl, editing cupsd.conf in the web interface) and
+PeerCred root-only only accepted peer credentials for a user called
+"root". On Haiku the superuser, user ID 0, is called "user", so
+cupsctl failed with "Unauthorized". Check the user ID instead.
+---
+ scheduler/auth.c | 13 +++++++++----
+ 1 file changed, 9 insertions(+), 4 deletions(-)
+
+diff --git a/scheduler/auth.c b/scheduler/auth.c
+index 98dcdf0..163e632 100644
+--- a/scheduler/auth.c
++++ b/scheduler/auth.c
+@@ -441,15 +441,20 @@ cupsdAuthorize(cupsd_client_t *con)	/* I - Client connection */
+     }
+ #endif /* HAVE_AUTHORIZATION_H */
+ 
+-    if ((PeerCred == CUPSD_PEERCRED_ROOTONLY || httpGetState(con->http) == HTTP_STATE_PUT_RECV) && strcmp(authorization + 9, "root"))
++    if ((pwd = getpwnam(authorization + 9)) == NULL)
+     {
+-      cupsdLogClient(con, CUPSD_LOG_INFO, "User \"%s\" is not allowed to use peer credentials.", authorization + 9);
++      cupsdLogClient(con, CUPSD_LOG_ERROR, "User \"%s\" does not exist.", authorization + 9);
+       return;
+     }
+ 
+-    if ((pwd = getpwnam(authorization + 9)) == NULL)
++   /*
++    * Check for the superuser by user ID, not by name: on Haiku, user ID 0
++    * is called "user", not "root".
++    */
++
++    if ((PeerCred == CUPSD_PEERCRED_ROOTONLY || httpGetState(con->http) == HTTP_STATE_PUT_RECV) && pwd->pw_uid != 0)
+     {
+-      cupsdLogClient(con, CUPSD_LOG_ERROR, "User \"%s\" does not exist.", authorization + 9);
++      cupsdLogClient(con, CUPSD_LOG_INFO, "User \"%s\" is not allowed to use peer credentials.", authorization + 9);
+       return;
+     }
+ 
+-- 
+2.56.1
+
+
+From 87a14f5d76465e86664ab9b401e8b28b71d079a5 Mon Sep 17 00:00:00 2001
+From: Ian Dumych <idumych@gmail.com>
+Date: Tue, 8 Dec 2026 09:53:55 -0800
+Subject: [PATCH 2/2] scheduler: pass the timezone offset to snprintf as a long
+
+The log time stamp format uses %ld for the offset, but the timezone
+variable is an int on Haiku (and other systems without tm_gmtoff).
+---
+ scheduler/log.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/scheduler/log.c b/scheduler/log.c
+index 40c9346..6cede5e 100644
+--- a/scheduler/log.c
++++ b/scheduler/log.c
+@@ -368,7 +368,7 @@ cupsdGetDateTime(struct timeval *t,	/* I - Time value or NULL for current */
+ #ifdef HAVE_TM_GMTOFF
+ 	       date.tm_gmtoff / 3600, (date.tm_gmtoff / 60) % 60);
+ #else
+-	       timezone / 3600, (timezone / 60) % 60);
++	       (long)timezone / 3600, ((long)timezone / 60) % 60);
+ #endif /* HAVE_TM_GMTOFF */
+     else
+       snprintf(s, sizeof(s), "[%02d/%s/%04d:%02d:%02d:%02d.%06d %+03ld%02ld]",
+@@ -377,7 +377,7 @@ cupsdGetDateTime(struct timeval *t,	/* I - Time value or NULL for current */
+ #ifdef HAVE_TM_GMTOFF
+ 	       date.tm_gmtoff / 3600, (date.tm_gmtoff / 60) % 60);
+ #else
+-	       timezone / 3600, (timezone / 60) % 60);
++	       (long)timezone / 3600, ((long)timezone / 60) % 60);
+ #endif /* HAVE_TM_GMTOFF */
+   }
+ 
+-- 
+2.56.1
+

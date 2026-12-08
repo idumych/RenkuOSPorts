@@ -24,6 +24,7 @@ REVISION="1"
 SOURCE_URI="https://github.com/OpenPrinting/cups/releases/download/v$portVersion/cups-$portVersion-source.tar.gz"
 CHECKSUM_SHA256="7ec48cf2a818266a31f8c38cb4c986c689f7776605de83b352a55e7281bea70f"
 SOURCE_DIR="cups-$portVersion"
+PATCHES="cups-$portVersion.patchset"
 ADDITIONAL_FILES="
 	cups.launch.in
 	cups-finish-setup.sh
@@ -81,16 +82,32 @@ PROVIDES="
 	cmd:ppdi = $portVersion
 	cmd:ppdmerge = $portVersion
 	cmd:ppdpo = $portVersion
+	"
+REQUIRES="
+	haiku
+	cups_libs == $portVersion base
+	lib:libdns_sd
+	lib:libstdc++
+	lib:libusb_1.0
+	lib:libz
+	"
+
+SUMMARY_libs="The CUPS client libraries"
+DESCRIPTION_libs="libcups, the library programs use to talk to CUPS print \
+servers (cupsd on this computer, or a network printer or server over IPP), \
+and libcupsimage, the CUPS raster library. Programs that only print, like \
+Ghostscript with its CUPS raster devices, need these but not the print \
+scheduler in the cups package."
+PROVIDES_libs="
+	cups_libs = $portVersion
 	lib:libcups = 2
 	lib:libcupsimage = 2
 	"
-REQUIRES="
+REQUIRES_libs="
 	haiku
 	lib:libcrypto
 	lib:libdns_sd
 	lib:libssl
-	lib:libstdc++
-	lib:libusb_1.0
 	lib:libz
 	"
 
@@ -101,7 +118,7 @@ PROVIDES_devel="
 	devel:libcupsimage = 2
 	"
 REQUIRES_devel="
-	cups == $portVersion base
+	cups_libs == $portVersion base
 	"
 
 BUILD_REQUIRES="
@@ -203,6 +220,11 @@ INSTALL()
 
 	prepareInstalledDevelLibs libcups libcupsimage
 	fixPkgconfig
+
+	# libs package
+	packageEntries libs \
+		$libDir/libcups.so.* \
+		$libDir/libcupsimage.so.*
 
 	# devel package
 	packageEntries devel \
