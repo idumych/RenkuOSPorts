@@ -1,7 +1,7 @@
 From 2b37e901dd390c5af0fe4fddd6960e353cf0daf1 Mon Sep 17 00:00:00 2001
 From: Ian Dumych <idumych@gmail.com>
 Date: Tue, 8 Dec 2026 09:53:55 -0800
-Subject: [PATCH 1/2] scheduler: allow peer credentials for user ID 0 under any
+Subject: [PATCH 1/3] scheduler: allow peer credentials for user ID 0 under any
  name
 
 PUT requests (cupsctl, editing cupsd.conf in the web interface) and
@@ -48,7 +48,7 @@ index 98dcdf0..163e632 100644
 From 87a14f5d76465e86664ab9b401e8b28b71d079a5 Mon Sep 17 00:00:00 2001
 From: Ian Dumych <idumych@gmail.com>
 Date: Tue, 8 Dec 2026 09:53:55 -0800
-Subject: [PATCH 2/2] scheduler: pass the timezone offset to snprintf as a long
+Subject: [PATCH 2/3] scheduler: pass the timezone offset to snprintf as a long
 
 The log time stamp format uses %ld for the offset, but the timezone
 variable is an int on Haiku (and other systems without tm_gmtoff).
@@ -78,6 +78,143 @@ index 40c9346..6cede5e 100644
  #endif /* HAVE_TM_GMTOFF */
    }
  
+-- 
+2.56.1
+
+
+From a358ceef808a4cbac265676cda76e20f80a40ecb Mon Sep 17 00:00:00 2001
+From: Ian Dumych <idumych@gmail.com>
+Date: Tue, 8 Dec 2026 12:03:19 -0800
+Subject: [PATCH 3/3] scheduler: add TrustLocalhost for passwordless local
+ administration
+
+Add a cups-files.conf directive, TrustLocalhost (default No). When it
+is on, a request without authentication data that comes over the
+loopback interface is taken as coming from the superuser, so the web
+interface at http://localhost:631 can add printers and change settings
+without asking for a password.
+
+This is for systems like Haiku, where the only user is user ID 0 and
+has no password (and there is no PAM), so Basic authentication can't
+work at all. Clients on other computers still have to authenticate,
+whatever the Allow rules in cupsd.conf say. Domain socket clients are
+left to PeerCred: CGI programs, filters and backends run as the lp user
+and talk to cupsd over the domain socket, so a remote request that
+reaches a CGI program doesn't gain the superuser's rights this way.
+The setting lives in cups-files.conf, which can't be edited through
+the web interface.
+---
+ conf/cups-files.conf.in |  5 +++++
+ man/cups-files.conf.5   |  9 +++++++++
+ scheduler/auth.c        | 24 ++++++++++++++++++++++++
+ scheduler/conf.c        |  2 ++
+ scheduler/conf.h        |  2 ++
+ 5 files changed, 42 insertions(+)
+
+diff --git a/conf/cups-files.conf.in b/conf/cups-files.conf.in
+index 6db1392..f314ae2 100644
+--- a/conf/cups-files.conf.in
++++ b/conf/cups-files.conf.in
+@@ -25,6 +25,11 @@ SystemGroup @CUPS_SYSTEM_GROUPS@
+ # Are Unix domain socket peer credentials used for authorization?
+ PeerCred @CUPS_PEER_CRED@
+ 
++# Are clients connecting over the loopback interface (a web browser showing
++# http://localhost:631) the superuser, without a password?  Clients on other
++# computers still have to authenticate...
++#TrustLocalhost No
++
+ # User that is substituted for unauthenticated (remote) root accesses...
+ #RemoteRoot remroot
+ 
+diff --git a/man/cups-files.conf.5 b/man/cups-files.conf.5
+index e03f9cd..5673bc5 100644
+--- a/man/cups-files.conf.5
++++ b/man/cups-files.conf.5
+@@ -259,6 +259,15 @@ The default contains "admin", "lpadmin", "root", "sys", and/or "system".
+ \fBTempDir \fIdirectory\fR
+ Specifies the directory where short-term temporary files are stored.
+ The default is "/var/spool/cups/tmp".
++.\"#TrustLocalhost
++.TP 5
++\fBTrustLocalhost Yes\fR
++.TP 5
++\fBTrustLocalhost No\fR
++Specifies whether requests without authentication data that come over the loopback interface (127.0.0.1 or ::1) are taken as coming from the superuser (user ID 0).
++This lets the web interface at http://localhost:631 administer the scheduler without a password on systems where the local user has none.
++Clients on other computers and clients on the UNIX domain socket are not affected.
++The default is "No".
+ .\"#User
+ .TP 5
+ \fBUser \fIusername\fR
+diff --git a/scheduler/auth.c b/scheduler/auth.c
+index 163e632..18fc897 100644
+--- a/scheduler/auth.c
++++ b/scheduler/auth.c
+@@ -309,6 +309,30 @@ cupsdAuthorize(cupsd_client_t *con)	/* I - Client connection */
+ 
+   if (!*authorization)
+   {
++    http_addr_t	*addr = httpGetAddress(con->http);
++					/* Client address */
++
++    if (TrustLocalhost && httpAddrFamily(addr) != AF_LOCAL &&
++        httpAddrLocalhost(addr))
++    {
++     /*
++      * The client is on this computer and connected over the loopback
++      * interface (a web browser showing http://localhost:631): take it as
++      * the superuser.  Domain socket clients are left to PeerCred, so that
++      * filters, backends and CGI programs (user lp) don't get this.
++      */
++
++      struct passwd	*pwd = getpwuid(0);
++					/* Password entry for user ID 0 */
++
++      strlcpy(con->username, pwd ? pwd->pw_name : "root", sizeof(con->username));
++      con->password[0] = '\0';
++      con->type        = CUPSD_AUTH_BASIC;
++
++      cupsdLogClient(con, CUPSD_LOG_DEBUG, "Authorized as \"%s\" for a connection from localhost (TrustLocalhost).", con->username);
++      return;
++    }
++
+    /*
+     * No authorization data provided, return early...
+     */
+diff --git a/scheduler/conf.c b/scheduler/conf.c
+index d2d3d26..2221e2c 100644
+--- a/scheduler/conf.c
++++ b/scheduler/conf.c
+@@ -159,6 +159,7 @@ static const cupsd_var_t	cupsfiles_vars[] =
+   { "StateDir",			&StateDir,		CUPSD_VARTYPE_STRING },
+   { "StripUserDomain",		&StripUserDomain,	CUPSD_VARTYPE_BOOLEAN },
+   { "SyncOnClose",		&SyncOnClose,		CUPSD_VARTYPE_BOOLEAN },
++  { "TrustLocalhost",		&TrustLocalhost,	CUPSD_VARTYPE_BOOLEAN },
+ #ifdef HAVE_AUTHORIZATION_H
+   { "SystemGroupAuthKey",	&SystemGroupAuthKey,	CUPSD_VARTYPE_STRING },
+ #endif /* HAVE_AUTHORIZATION_H */
+@@ -770,6 +771,7 @@ cupsdReadConfiguration(void)
+   LogFileGroup             = Group;
+   LogLevel                 = CUPSD_LOG_WARN;
+   StripUserDomain          = FALSE;
++  TrustLocalhost           = FALSE;
+   LogTimeFormat            = CUPSD_TIME_STANDARD;
+   MaxClients               = 100;
+   MaxClientsPerHost        = 0;
+diff --git a/scheduler/conf.h b/scheduler/conf.h
+index 60b42f2..08f0305 100644
+--- a/scheduler/conf.h
++++ b/scheduler/conf.h
+@@ -178,6 +178,8 @@ VAR cupsd_loglevel_t	LogLevel		VALUE(CUPSD_LOG_WARN);
+ 					/* Error log level */
+ VAR int			StripUserDomain		VALUE(FALSE);
+ 					/* Strip domain in local username? */
++VAR int			TrustLocalhost		VALUE(FALSE);
++					/* Loopback clients are the superuser? */
+ VAR cupsd_time_t	LogTimeFormat		VALUE(CUPSD_TIME_STANDARD);
+ 					/* Log file time format */
+ VAR cups_file_t		*LogStderr		VALUE(NULL);
 -- 
 2.56.1
 
